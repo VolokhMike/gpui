@@ -2374,12 +2374,14 @@ impl App {
         self.platform.set_app_identity(identifier, name);
     }
 
-    /// Keeps compiled effect shaders in this directory between runs, only used on Windows for now.
+    /// Keeps compiled shaders in this directory between runs, on Windows only
+    /// those of effects, on Linux what the Vulkan driver compiled.
     ///
     /// Compiling them can take seconds, during which windows are drawn without
     /// backdrop effects. Call this once, early in startup, before opening
-    /// windows. The directory is created if it is missing. It has to be in the
-    /// user's local application data and be used for nothing else.
+    /// windows. The directory is created if it is missing. It has to be the
+    /// user's own, on Windows in their local application data, and be used for
+    /// nothing else.
     pub fn set_shader_cache_directory(&self, directory: impl Into<PathBuf>) {
         self.platform.set_shader_cache_directory(directory.into());
     }

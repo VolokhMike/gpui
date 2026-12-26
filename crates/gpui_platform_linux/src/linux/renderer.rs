@@ -1,4 +1,4 @@
-use std::{cell::Cell, ffi::OsStr, rc::Rc};
+use std::{cell::Cell, ffi::OsStr, path::PathBuf, rc::Rc};
 
 use gpui::{
     BackdropEffect, DevicePixels, EffectBuild, EffectState, GpuSpecs, PlatformAtlas, Scene, Size,
@@ -35,6 +35,14 @@ impl RendererKind {
             _ => anyhow::bail!("{RENDERER_ENV} is {value:?} instead of `wgpu` or `cpu`"),
         }
     }
+}
+
+/// Keeps compiled pipelines in `directory` until the program is replaced by another version.
+pub(crate) fn keep_pipelines(directory: PathBuf) -> anyhow::Result<()> {
+    let program = std::fs::metadata(std::env::current_exe()?)?;
+    let version = format!("{} {:?}", program.len(), program.modified()?);
+    gpui_renderer_wgpu::set_shader_cache_directory(directory, version);
+    Ok(())
 }
 
 /// What the renderers of a display connection's windows share.

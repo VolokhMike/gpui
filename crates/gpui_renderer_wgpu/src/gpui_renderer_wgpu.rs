@@ -4,6 +4,7 @@ mod color_bitmap;
 mod cosmic_text_system;
 mod hinted_outlines;
 mod hinted_sizes;
+mod kept_pipelines;
 mod paint_graph;
 #[cfg(test)]
 mod surface_size_tests;
@@ -16,6 +17,7 @@ mod wgpu_context;
 mod wgpu_renderer;
 
 pub use cosmic_text_system::*;
+pub use kept_pipelines::set_shader_cache_directory;
 pub use wgpu;
 pub use wgpu_atlas::*;
 pub use wgpu_context::*;

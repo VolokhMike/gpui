@@ -247,7 +247,7 @@ impl WgpuRendererCore {
                 }),
                 multisample: Default::default(),
                 multiview_mask: None,
-                cache: None,
+                cache: self.resources.pipelines.shared.cache(),
             });
             new_pipeline.insert(CachedPipeline {
                 layout: pipeline.get_bind_group_layout(0),

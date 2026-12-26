@@ -56,6 +56,7 @@ pub(super) struct EffectPipelines {
     building: FxHashSet<PipelineKey>,
     /// The programs whose addresses the other fields use. The addresses can't be reused before they are dropped here.
     programs: FxHashMap<ShaderKey, sync::Weak<EffectProgram>>,
+    kept: Option<Arc<KeptPipelines>>,
 }
 
 struct Upload {
@@ -1284,6 +1285,14 @@ impl ShaderSource {
 }
 
 impl EffectPipelines {
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn new(kept: Option<Arc<KeptPipelines>>) -> Self {
+        Self {
+            kept,
+            ..Default::default()
+        }
+    }
+
     fn get(&self, key: &PipelineKey) -> Option<&Result<Pipeline, String>> {
         match key {
             PipelineKey::Draw(key) => self.draws.get(key),
@@ -1308,6 +1317,7 @@ impl EffectPipelines {
             computes: _,
             building,
             programs,
+            kept: _,
         } = self;
         programs.retain(|key, program| {
             let used = program.strong_count() > 0;
@@ -1329,15 +1339,22 @@ impl WantedPipeline {
         pipelines: &Mutex<EffectPipelines>,
         device: &wgpu::Device,
     ) -> Result<Pipeline> {
-        if let Some(pipeline) = pipelines.lock().get(&self.key) {
-            return pipeline.clone().map_err(anyhow::Error::msg);
-        }
+        let kept = {
+            let pipelines = pipelines.lock();
+            if let Some(pipeline) = pipelines.get(&self.key) {
+                return pipeline.clone().map_err(anyhow::Error::msg);
+            }
+            pipelines.kept.clone()
+        };
+        let cache = || kept.as_deref().map(KeptPipelines::for_new_pipeline);
         let pipeline = self
             .module(pipelines, device)
             .and_then(|module| match &self.key {
-                PipelineKey::Draw(key) => draw_pipeline(device, self.source.label(), &module, key),
+                PipelineKey::Draw(key) => {
+                    draw_pipeline(device, cache(), self.source.label(), &module, key)
+                }
                 PipelineKey::Compute(key) => {
-                    compute_pipeline(device, self.source.label(), &module, key)
+                    compute_pipeline(device, cache(), self.source.label(), &module, key)
                 }
             });
         let mut pipelines = pipelines.lock();
@@ -1374,6 +1391,7 @@ impl WantedPipeline {
 
 fn compute_pipeline(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     label: &str,
     module: &wgpu::ShaderModule,
     (_, entry, entries): &ComputeKey,
@@ -1386,7 +1404,7 @@ fn compute_pipeline(
             module,
             entry_point: Some(entry),
             compilation_options: Default::default(),
-            cache: None,
+            cache,
         });
         Pipeline::Compute(pipeline, bindings)
     })
@@ -1395,6 +1413,7 @@ fn compute_pipeline(
 
 fn draw_pipeline(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     label: &str,
     module: &wgpu::ShaderModule,
     (_, vertex, fragment, blend, format, entries): &DrawKey,
@@ -1432,7 +1451,7 @@ fn draw_pipeline(
             depth_stencil: None,
             multisample: Default::default(),
             multiview_mask: None,
-            cache: None,
+            cache,
         });
         Pipeline::Draw(pipeline, bindings)
     })

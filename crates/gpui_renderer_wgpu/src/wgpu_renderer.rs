@@ -1,4 +1,6 @@
-use crate::{CompositorGpuHint, DeviceErrorState, WgpuAtlas, WgpuContext};
+use crate::{
+    CompositorGpuHint, DeviceErrorState, WgpuAtlas, WgpuContext, kept_pipelines::KeptPipelines,
+};
 use anyhow::{Context as _, Result};
 use bytemuck::{Pod, Zeroable};
 use gpui::{
@@ -187,6 +189,7 @@ impl PipelineMask {
 pub(crate) struct SharedPipelines {
     scene: Arc<Mutex<FxHashMap<PipelineKey, Arc<OnceLock<wgpu::RenderPipeline>>>>>,
     effects: Arc<Mutex<effect::EffectPipelines>>,
+    kept: Option<Arc<KeptPipelines>>,
     #[cfg(not(target_family = "wasm"))]
     ahead: Arc<CompileAhead>,
 }
@@ -215,6 +218,22 @@ impl Drop for CompileAhead {
 }
 
 impl SharedPipelines {
+    /// Starts with what earlier runs compiled for `device`, if the app keeps that.
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn for_device(device: &wgpu::Device, adapter: &wgpu::AdapterInfo) -> Self {
+        let kept = KeptPipelines::open(device, adapter).map(Arc::new);
+        let effects = effect::EffectPipelines::new(kept.clone());
+        Self {
+            effects: Arc::new(Mutex::new(effects)),
+            kept,
+            ..Default::default()
+        }
+    }
+
+    fn cache(&self) -> Option<&wgpu::PipelineCache> {
+        self.kept.as_deref().map(KeptPipelines::for_new_pipeline)
+    }
+
     fn get_or_create(
         &self,
         key: PipelineKey,
@@ -1085,6 +1104,7 @@ impl WgpuPipelines {
             let shared = SharedPipelines {
                 scene: Arc::clone(&self.shared.scene),
                 effects: Arc::clone(&self.shared.effects),
+                kept: self.shared.kept.clone(),
                 ahead: Arc::default(),
             };
             let mut pipelines = Self::new(
@@ -1250,7 +1270,7 @@ impl WgpuPipelines {
                         }),
                         multisample: wgpu::MultisampleState::default(),
                         multiview_mask: None,
-                        cache: None,
+                        cache: shared.cache(),
                     })
                 })
             };
@@ -1520,7 +1540,7 @@ impl WgpuPipelines {
                         }),
                         multisample: wgpu::MultisampleState::default(),
                         multiview_mask: None,
-                        cache: None,
+                        cache: shared.cache(),
                     })
                 })
             };

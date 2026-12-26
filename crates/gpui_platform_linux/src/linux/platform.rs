@@ -1097,6 +1097,11 @@ impl Platform for LinuxPlatform {
         });
     }
 
+    #[cfg(any(feature = "x11", feature = "wayland"))]
+    fn set_shader_cache_directory(&self, directory: PathBuf) {
+        super::renderer::keep_pipelines(directory).log_err();
+    }
+
     fn show_system_notification(&self, notification: gpui::SystemNotification) {
         self.with_common(|common| {
             common.system_notifications.show(

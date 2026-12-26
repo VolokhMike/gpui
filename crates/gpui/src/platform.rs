@@ -631,7 +631,7 @@ pub trait Platform: 'static {
         _ = (identifier, name);
     }
 
-    /// Keeps compiled effect shaders in this directory between runs, where the
+    /// Keeps compiled shaders in this directory between runs, where the
     /// platform compiles them at run time.
     fn set_shader_cache_directory(&self, _directory: PathBuf) {}
 
