@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+program=${1:?the program}
+folder=/data/local/tmp/pipelines
+adb push "$program" /data/local/tmp/measure > /dev/null
+adb shell "chmod 755 /data/local/tmp/measure; rm -rf $folder"
+adb shell getprop ro.product.model
+adb shell getprop ro.build.version.release
+run() { adb shell "$1 /data/local/tmp/measure --ignored --nocapture measure_pipelines" | grep MEASURE; }
+echo "nothing kept"
+for i in 1 2 3; do run ""; done
+echo "kept: the first start, then later ones"
+for i in 1 2 3 4; do run "KEEP=$folder"; done
+adb shell "ls -l $folder"
+adb shell "rm -rf $folder /data/local/tmp/measure"

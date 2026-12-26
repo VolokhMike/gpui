@@ -7812,6 +7812,33 @@ fn fs_main() -> @location(0) vec4<f32> {
         Ok(())
     }
 
+    #[test]
+    #[ignore]
+    fn measure_pipelines() -> anyhow::Result<()> {
+        if let Ok(folder) = std::env::var("KEEP") {
+            crate::set_shader_cache_directory(folder.into(), "1".to_owned());
+        }
+        let opened = std::time::Instant::now();
+        let (context, format) = WgpuContext::create_headless()?;
+        let opened = opened.elapsed();
+        let mut renderer = WgpuHeadlessRenderer::with_context(context, format);
+        let start = std::time::Instant::now();
+        let core = &mut renderer.core;
+        core.resources.pipelines.ensure(
+            &core.resources.device,
+            &core.resources.bind_group_layouts,
+            PipelineMask::ALL,
+        );
+        println!(
+            "MEASURE pipelines {:.2} ms, device {:.2} ms, {}",
+            start.elapsed().as_secs_f64() * 1e3,
+            opened.as_secs_f64() * 1e3,
+            renderer.core.adapter_info.name
+        );
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        Ok(())
+    }
+
     /// Other tests use the same device, so this takes pipelines that they don't fill.
     #[cfg(not(target_family = "wasm"))]
     fn renderer_with_own_pipelines() -> anyhow::Result<WgpuHeadlessRenderer> {
